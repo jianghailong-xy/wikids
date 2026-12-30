@@ -24,8 +24,10 @@ import { PhaseBanner } from "./phase-banner";
 import { PublicTimeline } from "./public-timeline";
 import { ResultReveal } from "./result-reveal";
 import { SeatGrid } from "./seat-grid";
+import { SoundProblem, SoundToggle } from "./sound-toggle";
 import { SpeechPanel } from "./speech-panel";
 import { useMatch } from "./use-match";
+import { useNarration } from "./use-narration";
 
 export interface MatchBoardProps {
   readonly initial: UiEnvelope;
@@ -34,6 +36,7 @@ export interface MatchBoardProps {
 export function MatchBoard({ initial }: MatchBoardProps) {
   const controller = useMatch(initial);
   const { envelope, group, selected, busy, restore, degraded, timeline, freshEntries } = controller;
+  const narration = useNarration(envelope, timeline);
   const [barHeight, setBarHeight] = useState(0);
   const terminal = isTerminalStatus(envelope.status);
   const choosingTarget = group !== null && isTargetAction(group.kind);
@@ -67,6 +70,7 @@ export function MatchBoard({ initial }: MatchBoardProps) {
           </div>
           <div className="flex items-center gap-3">
             <p className="text-[12px] text-werewolf-muted sm:text-[13px]">6 人极速局 · 1 位玩家 + 5 位 AI</p>
+            <SoundToggle {...narration} />
             <Link
               href="/games/werewolf#rules"
               className="rounded-lg px-2 py-1 text-[13px] font-medium text-werewolf-moon hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-werewolf-moon focus-visible:ring-offset-2 focus-visible:ring-offset-werewolf-bg"
@@ -75,6 +79,8 @@ export function MatchBoard({ initial }: MatchBoardProps) {
             </Link>
           </div>
         </div>
+
+        <SoundProblem {...narration} />
 
         <div className="mt-4">
           <PhaseBanner envelope={envelope} advancing={busy === "advancing"} degraded={degraded} />

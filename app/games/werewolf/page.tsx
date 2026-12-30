@@ -105,7 +105,7 @@ export default async function WerewolfPage() {
           ))}
         </dl>
         <p className="mt-3 text-[12px] text-slate-500">
-          规则版本 quick6-v1。对局中不会出现计时、道具、语音或额外身份。
+          规则版本 quick6-v1。对局中不会出现计时、道具、玩家语音或额外身份。公开事件和 AI 发言会用中文朗读，声音可以随时关闭。
         </p>
       </section>
 
