@@ -19,7 +19,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { PersistenceError } from "@/lib/games/core";
-import { getApiConfig } from "./config";
+import { getApiConfig, getPublicUrl } from "./config";
 import { getAdvanceGuard, getRateLimiter } from "./limits";
 import { PUBLIC_ERRORS } from "./protocol";
 
@@ -148,8 +148,9 @@ export async function requireUser(): Promise<AuthenticatedUser | NextResponse> {
 
 /**
  * Cookie-authenticated write requests must be same-origin: an `Origin`
- * header that does not match the request's own origin, or an explicit
- * `Sec-Fetch-Site: cross-site`, is refused. Requests without an Origin
+ * header that matches neither the request's own origin nor the configured
+ * public URL (AUTH_URL), or an explicit `Sec-Fetch-Site: cross-site`, is
+ * refused. Requests without an Origin
  * (non-browser clients) pass — the cookie itself is the bearer there.
  */
 export function assertSameOrigin(req: Request): NextResponse | null {
@@ -165,9 +166,13 @@ export function assertSameOrigin(req: Request): NextResponse | null {
   }
   const target = requestOrigin(req);
   if (target === "") return null; // no Host header: not a browser request
-  return originMatchesHost(origin, target)
-    ? null
-    : jsonError(403, PUBLIC_ERRORS.crossOriginForbidden);
+  if (originMatchesHost(origin, target)) return null;
+  // The operator-configured public URL is an authority too: a TLS-terminating
+  // proxy that omits (or lists several values in) x-forwarded-proto makes the
+  // header-derived target http:// while the browser's Origin is https://.
+  const publicUrl = getPublicUrl();
+  if (publicUrl !== null && originMatchesHost(origin, publicUrl)) return null;
+  return jsonError(403, PUBLIC_ERRORS.crossOriginForbidden);
 }
 
 /**

@@ -75,3 +75,13 @@ export function getApiConfig(): ApiConfig {
   }
   return cachedConfig;
 }
+
+/**
+ * The site's public URL as Auth.js is configured with it (AUTH_URL), or null
+ * when unset. The same-origin guard accepts it beside the request's headers.
+ */
+export function getPublicUrl(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  return env.AUTH_URL || null;
+}
