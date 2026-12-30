@@ -28,3 +28,5 @@ for pkg in drizzle-orm postgres bcryptjs; do
   mkdir -p "$OUT/node_modules/$pkg"
   cp -a "node_modules/$pkg/." "$OUT/node_modules/$pkg/"
 done
+# The service runs as an unprivileged user, whatever the build's umask was.
+chmod -R a+rX "$OUT"
