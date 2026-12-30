@@ -6,6 +6,11 @@
 #
 # Needs Node 20 and an installed node_modules. Run from the repository root.
 # Nothing is ever deleted: an output directory that exists is refused.
+#
+# Promote the result from a sandbox made from node:20-bookworm-slim that holds
+# only this directory, not from the build sandbox: a deploy copies the whole
+# filesystem within about 5 minutes, and the default image (~2 GB) timed out.
+# Name the kept folder again on every deploy: state at /srv/state.
 set -euo pipefail
 OUT=${1:?usage: package.sh <new output directory>}
 if [ -e "$OUT" ]; then
