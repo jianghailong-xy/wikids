@@ -190,6 +190,39 @@ describe("match board", () => {
     expect(message).not.toContain("illegal_action");
   });
 
+  /** Send one speech; the action endpoint answers `failures` 502s first. */
+  async function speak(failures: number) {
+    const keys: string[] = [];
+    mount({ phase: "DAY_DISCUSSION", legalActions: ["speech@0", "skip@0"] }, (call) => {
+      if (!call.path.endsWith("/actions")) return undefined;
+      keys.push((call.body as { idempotencyKey: string }).idempotencyKey);
+      if (keys.length <= failures) return { status: 502, body: "<html>502 Bad Gateway</html>" };
+      return {
+        body: { ...envelope({ sessionId: SESSION, phase: "DAY_VOTE", legalActions: ["day-vote@0:3"] }), applied: true },
+      };
+    });
+    await ready();
+    fireEvent.change(screen.getByTestId("speech-input"), { target: { value: "我是一个平民" } });
+    fireEvent.click(screen.getByTestId("speech-send"));
+    return keys;
+  }
+
+  it("resends a speech the gateway dropped, with the same key", async () => {
+    const keys = await speak(1);
+    await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeTruthy());
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    expect(screen.queryByTestId("action-error")).toBeNull();
+  });
+
+  it("keeps the draft and says so when the gateway stays down", async () => {
+    const keys = await speak(99);
+    await waitFor(() => expect(screen.getByTestId("action-error")).toBeTruthy(), { timeout: 4_000 });
+    expect(keys).toHaveLength(3);
+    expect(screen.getByTestId("action-error").textContent).toContain("服务暂时不可用");
+    expect((screen.getByTestId("speech-input") as HTMLTextAreaElement).value).toBe("我是一个平民");
+  });
+
   it("backs off a transient refusal without showing it as a failure", async () => {
     let attempts = 0;
     mount({ legalActions: [] }, (call) => {

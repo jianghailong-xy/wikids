@@ -133,6 +133,21 @@ export function buildCommand(
   return parsed;
 }
 
+/** The server refuses a key over 200 characters; a speech may have 240. */
+const KEY_TEXT_MAX = 80;
+
+/** Two independent 32-bit FNV-1a passes: distinguishes one player's drafts. */
+function fingerprint(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    a = Math.imul(a ^ unit, 0x01000193) >>> 0;
+    b = Math.imul(b ^ unit ^ (i + 1), 0x5bd1e995) >>> 0;
+  }
+  return `#${text.length}-${a.toString(16)}-${b.toString(16)}`;
+}
+
 /**
  * A stable idempotency key for one intended action.
  *
@@ -150,6 +165,6 @@ export function actionKey(
   choiceId: string,
   text: string | null,
 ): string {
-  const suffix = text === null ? "" : `|${text}`;
+  const suffix = text === null ? "" : `|${text.length <= KEY_TEXT_MAX ? text : fingerprint(text)}`;
   return `${sessionId}:${phaseToken}:${choiceId}${suffix}`;
 }

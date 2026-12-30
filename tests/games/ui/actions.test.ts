@@ -79,5 +79,13 @@ describe("idempotency keys", () => {
     expect(a).not.toBe(actionKey("s", "vote:2", "day-vote@0:3", null));
     expect(a).not.toBe(actionKey("s", "vote:1", "day-vote@0:4", null));
     expect(a).not.toBe(actionKey("s", "vote:1", "day-vote@0:3", "改口的发言"));
+
+    // The longest speech the composer allows still fits the server's limit.
+    const session = "11111111-1111-4111-8111-111111111111";
+    const long = "我".repeat(240);
+    const key = actionKey(session, "discussion:12", "speech@0", long);
+    expect(key.length).toBeLessThanOrEqual(200);
+    expect(key).toBe(actionKey(session, "discussion:12", "speech@0", long));
+    expect(key).not.toBe(actionKey(session, "discussion:12", "speech@0", `${long.slice(1)}你`));
   });
 });

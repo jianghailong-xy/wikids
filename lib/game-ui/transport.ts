@@ -115,6 +115,9 @@ function errorCodeOf(body: unknown, status: number): UiErrorCode {
   if (status === 403) return "forbidden";
   if (status === 404) return "not_found";
   if (status === 429) return "rate_limited";
+  // A gateway's own error page (no public code in the body): the request may
+  // or may not have reached the game, and either way it is worth repeating.
+  if (status >= 500) return "service_unavailable";
   return "unknown_error";
 }
 

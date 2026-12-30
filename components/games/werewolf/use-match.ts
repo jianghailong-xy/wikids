@@ -62,6 +62,31 @@ const SLOW_ADVANCE_MS = 1_000;
 const SLOW_RETRY_MS = 1_000;
 /** Backoff for a transient failure that did not ask for a specific wait. */
 const TRANSIENT_BASE_MS = 400;
+/** One submission is sent at most this often before its failure is shown. */
+const MAX_SUBMIT_ATTEMPTS = 3;
+
+/**
+ * Submit one action, repeating it when the answer was lost on the way (a
+ * dropped connection, a gateway error). Every attempt carries the same
+ * idempotency key, so an action that did land is replayed, never applied
+ * twice.
+ */
+async function submitWithRetry(
+  sessionId: string,
+  action: Parameters<typeof gameTransport.submitAction>[1],
+): Promise<UiActionEnvelope> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await gameTransport.submitAction(sessionId, action, undefined);
+    } catch (thrown) {
+      const lost =
+        thrown instanceof GameTransportError &&
+        (thrown.code === "network_error" || thrown.code === "service_unavailable");
+      if (!lost || attempt >= MAX_SUBMIT_ATTEMPTS) throw thrown;
+      await new Promise((resolve) => setTimeout(resolve, TRANSIENT_BASE_MS * attempt));
+    }
+  }
+}
 
 type Busy = "idle" | "submitting" | "advancing";
 type RestoreState = "restoring" | "ready" | "failed";
@@ -348,16 +373,12 @@ export function useMatch(initial: UiEnvelope): MatchController {
       setNotice("已提交，请稍候。");
       void (async () => {
         try {
-          const result: UiActionEnvelope = await gameTransport.submitAction(
-            current.sessionId,
-            {
-              idempotencyKey: key,
-              expectedRevision: current.revision,
-              phaseToken: current.phaseToken,
-              command,
-            },
-            undefined,
-          );
+          const result: UiActionEnvelope = await submitWithRetry(current.sessionId, {
+            idempotencyKey: key,
+            expectedRevision: current.revision,
+            phaseToken: current.phaseToken,
+            command,
+          });
           if (!mountedRef.current) return;
           applyEnvelope(result);
           setSubmitted(true);
