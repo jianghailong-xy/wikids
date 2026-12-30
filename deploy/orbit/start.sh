@@ -23,6 +23,9 @@ kept_secret() {
 if [ -z "${AUTH_SECRET:-}" ]; then AUTH_SECRET=$(kept_secret auth_secret); fi
 if [ -z "${GAME_SEAT_HMAC_SECRET:-}" ]; then GAME_SEAT_HMAC_SECRET=$(kept_secret game_seat_hmac_secret); fi
 export AUTH_SECRET GAME_SEAT_HMAC_SECRET
+# Node closes an idle connection after 5 s by default. The proxy in front may
+# reuse it just then, and a POST that hits the closed connection is not resent.
+export KEEP_ALIVE_TIMEOUT="${KEEP_ALIVE_TIMEOUT:-120000}"
 export NODE_ENV=production AUTH_TRUST_HOST=true HOSTNAME=0.0.0.0 PORT="${PORT:-3000}"
 
 node scripts/migrate.mjs
